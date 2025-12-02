@@ -19,12 +19,18 @@ import CategoryNav from '../components/CategoryNav';
 import { AuthContext } from '../contexts/AuthContext';
 import NotificationSetup from '../components/NotificationSetup';
 import { notificationEventBus } from '../services/notificationEventBus';
+import { setupFCMForUser } from '../services/notificationService';
 import axios from 'axios';
 import { Capacitor } from '@capacitor/core';
 import './HomeScreen.css';
 
-// Get API URL based on platform
+// Get API URL from environment variable or fallback based on platform
 const getAPIUrl = () => {
+  // First check if API_URL is set in environment variables
+  if (process.env.REACT_APP_API_URL) {
+    return process.env.REACT_APP_API_URL;
+  }
+  
   if (Capacitor.getPlatform() === 'android') {
     return 'http://10.0.2.2:5000';
   }
@@ -47,10 +53,19 @@ const HomeScreen = () => {
     fetchProducts();
     if (user && token) {
       triggerPromotionalNotification();
-      // Check if user should see notification setup
+      
+      // Check if we should show notification setup (not for webviews that don't support it)
       const hasSeenNotificationSetup = localStorage.getItem('notificationSetupSeen');
-      if (!hasSeenNotificationSetup && Notification.permission !== 'granted') {
-        setShowNotificationSetup(true);
+      const isWebView = /wv|WebView|(iPhone|iPod|iPad).*AppleWebKit(?!.*Safari)|Android.*(wv|.0.0.0)/i.test(navigator.userAgent);
+      
+      // Only show setup if notifications are supported and not in problematic webview
+      if (!hasSeenNotificationSetup && 'Notification' in window && Notification.permission !== 'granted') {
+        // For webviews, auto-setup without showing the dialog
+        if (isWebView) {
+          setupNotifications();
+        } else {
+          setShowNotificationSetup(true);
+        }
       }
       
       // Send welcome back notification if user hasn't been active recently
@@ -171,6 +186,20 @@ const HomeScreen = () => {
   const handleNotificationSetupDismiss = () => {
     setShowNotificationSetup(false);
     localStorage.setItem('notificationSetupSeen', 'true');
+  };
+
+  const setupNotifications = async () => {
+    try {
+      const result = await setupFCMForUser(token);
+      if (result.success) {
+        console.log('✅ Notifications set up successfully for webview');
+        localStorage.setItem('notificationSetupSeen', 'true');
+      } else {
+        console.log('⚠️ Notification setup failed:', result.error);
+      }
+    } catch (error) {
+      console.error('Notification setup error:', error);
+    }
   };
 
   const getFilteredAndSortedProducts = () => {

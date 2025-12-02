@@ -7,7 +7,7 @@ export const authService = {
     try {
       console.log('🔐 Starting login process...');
       console.log('📧 Email:', email);
-      console.log('🎯 API endpoint: http://localhost:5000/api/auth/login');
+      console.log('🎯 API endpoint: Using configured API URL');
       
       // Get FCM token before logging in
       let fcmToken = null;

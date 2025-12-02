@@ -25,6 +25,7 @@ import {
   Celebration
 } from '@mui/icons-material';
 import { useAuth } from '../contexts/AuthContext';
+import { showWebViewNotification } from '../services/notificationService';
 import axios from 'axios';
 
 const API_URL = process.env.REACT_APP_API_URL || 'http://localhost:5000';
@@ -54,6 +55,15 @@ const NotificationTester = () => {
       if (response.data.success) {
         setResults(prev => [...prev, { type, action, label, status: 'success' }]);
         setMessage(`✅ ${label} sent successfully!`);
+        
+        // Also show local notification for webview testing
+        const webViewNotification = {
+          title: `🧪 Test: ${label}`,
+          body: `This is a test ${type} notification`,
+          url: '/'
+        };
+        showWebViewNotification(webViewNotification);
+        
       } else {
         setResults(prev => [...prev, { type, action, label, status: 'failed' }]);
         setMessage(`❌ ${label} failed`);
@@ -61,6 +71,14 @@ const NotificationTester = () => {
     } catch (error) {
       setResults(prev => [...prev, { type, action, label, status: 'error' }]);
       setMessage(`❌ Error: ${error.response?.data?.message || error.message}`);
+      
+      // Show fallback notification for testing
+      const fallbackNotification = {
+        title: `🧪 Test: ${label} (Offline)`,
+        body: 'This is a local test notification since backend is unavailable',
+        url: '/'
+      };
+      showWebViewNotification(fallbackNotification);
     }
     setLoading(false);
   };

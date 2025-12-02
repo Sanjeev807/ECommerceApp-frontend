@@ -17,8 +17,13 @@ import ProductCard from '../components/ProductCard';
 import axios from 'axios';
 import { Capacitor } from '@capacitor/core';
 
-// Get API URL based on platform
+// Get API URL from environment variable or fallback based on platform
 const getAPIUrl = () => {
+  // First check if API_URL is set in environment variables
+  if (process.env.REACT_APP_API_URL) {
+    return process.env.REACT_APP_API_URL;
+  }
+  
   if (Capacitor.getPlatform() === 'android') {
     return 'http://10.0.2.2:5000';
   }

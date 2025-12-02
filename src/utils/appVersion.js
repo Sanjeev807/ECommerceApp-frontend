@@ -48,7 +48,7 @@ export const getAppInfo = () => {
   return {
     version: APP_VERSION,
     lastCacheClear: localStorage.getItem('last_cache_clear'),
-    apiEndpoint: 'http://localhost:5000'
+    apiEndpoint: process.env.REACT_APP_API_URL || 'http://localhost:5000'
   };
 };
 

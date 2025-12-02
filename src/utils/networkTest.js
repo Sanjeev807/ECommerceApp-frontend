@@ -1,20 +1,23 @@
+// Get API base URL from environment or use default
+const API_BASE_URL = process.env.REACT_APP_API_URL || 'http://localhost:5000';
+
 export const testNetworkConnection = async () => {
   console.log('🔍 Testing network connectivity...');
   
   const tests = [
     {
       name: 'Backend Health Check',
-      url: 'http://localhost:5000/api/admin/system/health',
+      url: `${API_BASE_URL}/api/admin/system/health`,
       method: 'GET'
     },
     {
       name: 'Basic Backend Connection',
-      url: 'http://localhost:5000',
+      url: API_BASE_URL,
       method: 'GET'
     },
     {
       name: 'Auth Endpoint Availability',
-      url: 'http://localhost:5000/api/auth/login',
+      url: `${API_BASE_URL}/api/auth/login`,
       method: 'OPTIONS'
     }
   ];
@@ -66,7 +69,7 @@ export const testLoginEndpoint = async (email = 'test@test.com', password = 'tes
   console.log('🔐 Testing login endpoint specifically...');
   
   try {
-    const response = await fetch('http://localhost:5000/api/auth/login', {
+    const response = await fetch(`${API_BASE_URL}/api/auth/login`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',

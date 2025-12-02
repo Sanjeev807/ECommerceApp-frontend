@@ -2,8 +2,14 @@ import axios from 'axios';
 import {storage} from '../utils/storage';
 import { Capacitor } from '@capacitor/core';
 
-// Get API URL based on platform for mobile compatibility
+// Get API URL from environment variable or fallback based on platform
 const getAPIUrl = () => {
+  // First check if API_URL is set in environment variables
+  if (process.env.REACT_APP_API_URL) {
+    return process.env.REACT_APP_API_URL;
+  }
+  
+  // Fallback for different platforms
   if (Capacitor.getPlatform() === 'android') {
     // For Android emulator, use 10.0.2.2 to access host machine
     // For physical device, you'll need your computer's IP address
@@ -18,6 +24,11 @@ const getAPIUrl = () => {
 };
 
 const API_URL = getAPIUrl();
+
+// Log the API URL being used for debugging
+console.log('🌐 API URL configured:', API_URL);
+console.log('🔧 Environment API URL:', process.env.REACT_APP_API_URL);
+console.log('📱 Platform:', Capacitor.getPlatform());
 
 // Clear any old endpoint references from localStorage
 const clearOldEndpoints = () => {
@@ -43,7 +54,7 @@ const testAPIConnection = async () => {
     return true;
   } catch (error) {
     console.error('❌ Backend API connection failed:', error.message);
-    console.log('🔍 Please ensure backend server is running on http://localhost:5000');
+    console.log(`🔍 Please ensure backend server is running on ${API_URL}`);
     return false;
   }
 };
@@ -115,7 +126,7 @@ api.interceptors.response.use(
       // Request made but no response
       console.error('❌ Network Error - No response from server');
       console.error('Request details:', error.request);
-      console.log('🔍 Check if backend server is running on http://localhost:5000');
+      console.log(`🔍 Check if backend server is running on ${API_URL}`);
     } else {
       console.error('❌ Request Error:', error.message);
     }

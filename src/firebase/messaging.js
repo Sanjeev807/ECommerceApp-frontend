@@ -54,7 +54,7 @@ export const requestNotificationPermission = async () => {
  */
 export const saveFCMTokenToBackend = async (token, authToken) => {
   try {
-    const response = await fetch('http://localhost:5000/api/fcm/token', {
+    const response = await fetch(`${process.env.REACT_APP_API_URL || 'http://localhost:5000'}/api/fcm/token`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -150,7 +150,7 @@ export const initializeFCM = async (authToken) => {
  */
 export const sendTestNotification = async (authToken) => {
   try {
-    const response = await fetch('http://localhost:5000/api/fcm/test', {
+    const response = await fetch(`${process.env.REACT_APP_API_URL || 'http://localhost:5000'}/api/fcm/test`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',

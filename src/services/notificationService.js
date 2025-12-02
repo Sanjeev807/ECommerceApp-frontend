@@ -17,7 +17,7 @@ const firebaseConfig = {
 const VAPID_KEY = 'BB1oO5HVWQLQVC3qTw0yPC1g--xeXDinC4dYIiXA1etyCClxSFxVjquTedmV3X4oxAKAHKJB7Xo2wPJob0bZRW8';
 
 // API URL configuration - force consistent endpoint
-const API_BASE_URL = 'http://localhost:5000';
+const API_BASE_URL = process.env.REACT_APP_API_URL || 'http://localhost:5000';
 
 // Initialize Firebase
 const app = initializeApp(firebaseConfig);
@@ -154,12 +154,172 @@ export const saveFCMTokenToBackend = async (token, authToken) => {
   }
 };
 
+// Setup notifications for webview environments (like Median.co)
+export const setupWebViewNotifications = async (authToken) => {
+  try {
+    console.log('🌐 Setting up webview notifications...');
+    
+    // Check if basic notifications are supported
+    if (!('Notification' in window)) {
+      return {
+        success: false,
+        error: 'Notifications not supported in this environment'
+      };
+    }
+
+    // Get current permission
+    let permission = Notification.permission;
+    console.log('📋 Current notification permission:', permission);
+    
+    // If permission is denied, we can't request it again programmatically
+    // The user needs to manually enable it in browser settings
+    if (permission === 'denied') {
+      return {
+        success: false,
+        error: 'Notifications blocked. Please enable in browser settings.',
+        isBlocked: true
+      };
+    }
+    
+    // Request permission if not already granted
+    if (permission === 'default') {
+      console.log('🔔 Requesting notification permission...');
+      permission = await Notification.requestPermission();
+      console.log('📋 New permission status:', permission);
+    }
+    
+    if (permission !== 'granted') {
+      return {
+        success: false,
+        error: `Notification permission ${permission}`,
+        permission: permission
+      };
+    }
+
+    // For webview, we'll use a simulated token since FCM might not work
+    const simulatedToken = `webview_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
+    
+    // Try to save to backend (optional for webview)
+    try {
+      await saveFCMTokenToBackend(simulatedToken, authToken);
+    } catch (error) {
+      console.warn('Could not save webview token to backend:', error.message);
+    }
+
+    // Setup local notification handling
+    setupWebViewNotificationHandlers();
+    
+    // Show a welcome notification to confirm it's working
+    setTimeout(() => {
+      showWebViewNotification({
+        title: '🎉 Notifications Enabled!',
+        body: 'You will now receive updates from E-Shop',
+        url: '/'
+      });
+    }, 1000);
+    
+    return {
+      success: true,
+      token: simulatedToken,
+      message: 'Webview notifications enabled successfully!'
+    };
+  } catch (error) {
+    console.error('Webview notification setup error:', error);
+    return {
+      success: false,
+      error: error.message
+    };
+  }
+};
+
+// Setup notification handlers for webview environments
+export const setupWebViewNotificationHandlers = () => {
+  // Listen for custom notification events from the backend
+  window.addEventListener('message', (event) => {
+    if (event.data && event.data.type === 'push-notification') {
+      showWebViewNotification(event.data.notification);
+    }
+  });
+  
+  // Setup polling for notifications (fallback)
+  setupNotificationPolling();
+};
+
+// Show notification in webview using native browser API
+export const showWebViewNotification = (notificationData) => {
+  if ('Notification' in window && Notification.permission === 'granted') {
+    const notification = new Notification(notificationData.title, {
+      body: notificationData.body,
+      icon: '/favicon.ico',
+      badge: '/favicon.ico',
+      tag: 'webview-notification',
+      requireInteraction: false
+    });
+    
+    notification.onclick = () => {
+      notification.close();
+      if (notificationData.url) {
+        window.location.href = notificationData.url;
+      }
+    };
+    
+    // Auto close after 10 seconds
+    setTimeout(() => {
+      notification.close();
+    }, 10000);
+  }
+};
+
+// Poll for notifications (fallback for webview) - simplified version
+export const setupNotificationPolling = () => {
+  // For now, let's disable polling since the backend endpoint doesn't exist
+  console.log('📡 Notification polling setup (disabled until backend endpoint is ready)');
+  
+  // Uncomment when backend has /api/notifications/check endpoint
+  /*
+  const pollInterval = 60000; // 1 minute
+  
+  setInterval(async () => {
+    try {
+      const token = localStorage.getItem('token');
+      if (!token) return;
+      
+      // Check for new notifications from backend
+      const response = await fetch(`${API_BASE_URL}/api/notifications/check`, {
+        headers: {
+          'Authorization': `Bearer ${token}`
+        }
+      });
+      
+      if (response.ok) {
+        const data = await response.json();
+        if (data.hasNew) {
+          data.notifications.forEach(notification => {
+            showWebViewNotification(notification);
+          });
+        }
+      }
+    } catch (error) {
+      console.warn('Notification polling error:', error);
+    }
+  }, pollInterval);
+  */
+};
+
 // Complete FCM setup (permission + token + save)
 export const setupFCMForUser = async (authToken) => {
   try {
     console.log('🚀 Setting up FCM for user...');
     
-    // Step 1: Request permission and get token
+    // Check if we're in a webview environment
+    const isWebView = /wv|WebView|(iPhone|iPod|iPad).*AppleWebKit(?!.*Safari)|Android.*(wv|.0.0.0)/i.test(navigator.userAgent);
+    
+    if (isWebView) {
+      console.log('🌐 Webview detected, using webview notification setup');
+      return await setupWebViewNotifications(authToken);
+    }
+    
+    // Step 1: Request permission and get token (for regular browsers)
     const permissionResult = await requestNotificationPermission();
     
     if (!permissionResult.success) {
@@ -416,14 +576,31 @@ export const sendTestNotification = async (authToken) => {
 // Check if FCM is supported
 export const isFCMSupported = async () => {
   try {
+    // Check if we're in a mobile app webview
+    const isWebView = /wv|WebView|(iPhone|iPod|iPad).*AppleWebKit(?!.*Safari)|Android.*(wv|.0.0.0)/i.test(navigator.userAgent);
+    
+    // For webviews, we'll use a different approach
+    if (isWebView) {
+      console.log('🔍 Detected webview environment, checking basic notification support');
+      return 'Notification' in window;
+    }
+    
+    // For regular browsers
     const supported = await isSupported();
     return supported && 'serviceWorker' in navigator && 'Notification' in window;
   } catch (error) {
-    return false;
+    console.warn('FCM support check failed:', error);
+    // Fallback to basic notification support
+    return 'Notification' in window;
   }
 };
 
-// Get current notification permission status
+// Check if notifications are completely blocked
+export const isNotificationBlocked = () => {
+  return 'Notification' in window && Notification.permission === 'denied';
+};
+
+// Get user-friendly permission status
 export const getNotificationPermissionStatus = () => {
   if (!('Notification' in window)) {
     return 'not-supported';
@@ -435,6 +612,8 @@ export default {
   requestNotificationPermission,
   saveFCMTokenToBackend,
   setupFCMForUser,
+  setupWebViewNotifications,
+  showWebViewNotification,
   subscribeToNotifications,
   setupForegroundListener,
   sendTestNotification,
