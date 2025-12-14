@@ -12,16 +12,24 @@ export const authService = {
       // Get FCM token before logging in
       let fcmToken = null;
       try {
+        console.log('🔔 Requesting FCM token...');
         const fcmResult = await requestNotificationPermission();
+        console.log('📊 FCM result:', fcmResult);
+        
         if (fcmResult.success && fcmResult.token) {
           fcmToken = fcmResult.token;
-          console.log('📱 FCM token obtained for login');
+          console.log('📱 FCM token obtained for login:', fcmToken.substring(0, 20) + '...');
+        } else {
+          console.warn('⚠️ FCM token request failed:', fcmResult.error);
+          console.warn('Permission status:', fcmResult.permission);
         }
       } catch (fcmError) {
-        console.log('⚠️ FCM token not available, logging in without it');
+        console.error('❌ FCM token error:', fcmError);
+        console.log('⚠️ Continuing login without FCM token');
       }
 
       console.log('📤 Sending login request to backend...');
+      console.log('📦 Login payload:', { email, hasFcmToken: !!fcmToken });
       const response = await authAPI.login({email, password, fcmToken});
       console.log('✅ Backend response received:', response.data);
       

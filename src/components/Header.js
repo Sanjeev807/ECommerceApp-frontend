@@ -1,5 +1,6 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { notificationEventBus } from '../services/notificationEventBus';
 import {
   AppBar,
   Toolbar,
@@ -40,6 +41,57 @@ const Header = ({
   const [searchQuery, setSearchQuery] = useState('');
   const [notifications, setNotifications] = useState([]);
 
+  // Listen for incoming notifications
+  useEffect(() => {
+    // Load notifications from localStorage on mount
+    const loadNotifications = () => {
+      try {
+        const stored = localStorage.getItem('app_notifications');
+        if (stored) {
+          const parsed = JSON.parse(stored);
+          setNotifications(parsed);
+        }
+      } catch (error) {
+        console.error('Error loading notifications:', error);
+      }
+    };
+
+    loadNotifications();
+
+    // Subscribe to notification events
+    console.log('🎯 Header: Registering notification listener...');
+    const handleNewNotification = (notification) => {
+      console.log('🔔 Header received notification:', notification);
+      
+      const newNotification = {
+        id: Date.now(),
+        title: notification.title || 'New Notification',
+        body: notification.body || '',
+        createdAt: new Date().toISOString(),
+        isRead: false,
+        ...notification
+      };
+
+      console.log('📝 Adding notification to list:', newNotification);
+
+      setNotifications(prev => {
+        const updated = [newNotification, ...prev].slice(0, 50); // Keep only last 50
+        localStorage.setItem('app_notifications', JSON.stringify(updated));
+        console.log('✅ Notifications updated. Total:', updated.length);
+        return updated;
+      });
+    };
+
+    // Listen for notification events
+    notificationEventBus.on('notification_received', handleNewNotification);
+    console.log('✅ Header: Notification listener registered');
+
+    return () => {
+      console.log('🔌 Header: Unregistering notification listener');
+      notificationEventBus.off('notification_received', handleNewNotification);
+    };
+  }, []);
+
   const handleProfileMenuOpen = (event) => {
     setAnchorEl(event.currentTarget);
   };
@@ -54,6 +106,25 @@ const Header = ({
 
   const handleNotificationMenuClose = () => {
     setNotificationAnchorEl(null);
+  };
+
+  const markNotificationAsRead = (notificationId) => {
+    setNotifications(prev => {
+      const updated = prev.map(n => 
+        n.id === notificationId ? { ...n, isRead: true } : n
+      );
+      localStorage.setItem('app_notifications', JSON.stringify(updated));
+      return updated;
+    });
+  };
+
+  const markAllAsRead = () => {
+    setNotifications(prev => {
+      const updated = prev.map(n => ({ ...n, isRead: true }));
+      localStorage.setItem('app_notifications', JSON.stringify(updated));
+      return updated;
+    });
+    handleNotificationMenuClose();
   };
 
   const unreadCount = notifications.filter(n => !n.isRead).length;
@@ -210,7 +281,10 @@ const Header = ({
                   notifications.map((notification) => (
                     <MenuItem
                       key={notification.id}
-                      onClick={handleNotificationMenuClose}
+                      onClick={() => {
+                        markNotificationAsRead(notification.id);
+                        handleNotificationMenuClose();
+                      }}
                       sx={{
                         flexDirection: 'column',
                         alignItems: 'flex-start',

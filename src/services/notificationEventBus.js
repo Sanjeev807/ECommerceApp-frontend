@@ -6,8 +6,10 @@
 class NotificationEventBus {
   constructor() {
     this.listeners = [];
+    this.eventListeners = {}; // For named events
   }
 
+  // Original subscribe method (kept for backwards compatibility)
   subscribe(callback) {
     this.listeners.push(callback);
     return () => {
@@ -15,9 +17,45 @@ class NotificationEventBus {
     };
   }
 
-  emit(type, title, body, options = {}) {
+  // New on/off methods for named events
+  on(eventName, callback) {
+    if (!this.eventListeners[eventName]) {
+      this.eventListeners[eventName] = [];
+    }
+    this.eventListeners[eventName].push(callback);
+  }
+
+  off(eventName, callback) {
+    if (this.eventListeners[eventName]) {
+      this.eventListeners[eventName] = this.eventListeners[eventName].filter(
+        listener => listener !== callback
+      );
+    }
+  }
+
+  // Updated emit to handle both patterns
+  emit(typeOrEvent, title, body, options = {}) {
+    // If first parameter is an object with eventName, handle as named event
+    if (typeof typeOrEvent === 'string' && typeof title === 'object' && !body) {
+      // New pattern: emit('eventName', { data })
+      const eventName = typeOrEvent;
+      const data = title;
+      
+      if (this.eventListeners[eventName]) {
+        this.eventListeners[eventName].forEach(callback => {
+          try {
+            callback(data);
+          } catch (error) {
+            console.error(`Error in event listener for ${eventName}:`, error);
+          }
+        });
+      }
+      return;
+    }
+
+    // Original pattern: emit(type, title, body, options)
     const notification = {
-      type,
+      type: typeOrEvent,
       title,
       body,
       timestamp: Date.now(),

@@ -1,6 +1,7 @@
 import { initializeApp } from 'firebase/app';
 import { getMessaging, getToken, onMessage } from 'firebase/messaging';
 import firebaseConfig from './config';
+import { notificationEventBus } from '../services/notificationEventBus';
 
 // Initialize Firebase
 const app = initializeApp(firebaseConfig);
@@ -86,6 +87,14 @@ export const onForegroundMessage = (callback) => {
     
     const notificationTitle = payload.notification?.title || 'New Notification';
     const notificationBody = payload.notification?.body || 'You have a new message';
+    
+    // Emit notification event to update header badge
+    notificationEventBus.emit('notification_received', {
+      title: notificationTitle,
+      body: notificationBody,
+      data: payload.data,
+      type: payload.data?.type || 'general'
+    });
     
     // Show browser notification
     if (Notification.permission === 'granted') {

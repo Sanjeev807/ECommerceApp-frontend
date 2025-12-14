@@ -1,6 +1,7 @@
 // Firebase Web SDK for notifications
 import { initializeApp } from 'firebase/app';
 import { getMessaging, getToken, onMessage, isSupported } from 'firebase/messaging';
+import { notificationEventBus } from './notificationEventBus';
 
 // Firebase config - should match your backend
 const firebaseConfig = {
@@ -247,6 +248,14 @@ export const setupWebViewNotificationHandlers = () => {
 
 // Show notification in webview using native browser API
 export const showWebViewNotification = (notificationData) => {
+  // Emit event to update notification badge
+  notificationEventBus.emit('notification_received', {
+    title: notificationData.title,
+    body: notificationData.body,
+    data: notificationData.data || {},
+    type: notificationData.type || 'general'
+  });
+
   if ('Notification' in window && Notification.permission === 'granted') {
     const notification = new Notification(notificationData.title, {
       body: notificationData.body,
@@ -409,6 +418,16 @@ export const setupForegroundListener = (callback) => {
     
     console.log('🔔 Creating notification:', notificationTitle);
     console.log('   Body:', notificationBody);
+    
+    // **EMIT EVENT TO UPDATE HEADER BADGE**
+    console.log('📤 Emitting notification event to header...');
+    notificationEventBus.emit('notification_received', {
+      title: notificationTitle,
+      body: notificationBody,
+      data: payload.data,
+      type: payload.data?.type || 'general',
+      timestamp: Date.now()
+    });
     
     // Show browser notification with EXACT backend message
     if (Notification.permission === 'granted') {
